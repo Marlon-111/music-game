@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Musik-Quiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #1db954;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+    .panel {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .subpanel {
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+    .hidden { display: none !important; }
+    h1 { font-size: 1.3rem; margin-bottom: 6px; }
+    h2 { font-size: 1.15rem; margin-bottom: 8px; }
+    p { color: var(--muted); line-height: 1.45; font-size: 0.92rem; }
+    label { font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 6px; }
+    .topbar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+    select, input[type="text"], textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      width: 100%;
+    }
+    textarea {
+      font-family: monospace;
+      font-size: 0.82rem;
+      min-height: 110px;
+      resize: vertical;
+    }
+    input[type="file"] {
+      width: 100%;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .topbar select { padding: 6px 8px; font-size: 0.82rem; flex: 1; min-width: 0; }
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #052e16; }
+    .btn-secondary { background: var(--card-alt); color: var(--text); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline-danger {
+      background: transparent;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .btn-small { width: auto; padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+    .badges { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      background: var(--card-alt);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .badge-value {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .solution-box {
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .solution-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--warn);
+      margin-bottom: 6px;
+    }
+    .solution-text { font-size: 1.8rem; font-weight: 800; margin-bottom: 4px; }
+    .solution-info { font-size: 0.85rem; color: var(--muted); }
+    .blurred { filter: blur(10px); user-select: none; }
+    .timer-wrap { margin-bottom: 16px; }
+    .timer-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+    .progress-bg {
+      width: 100%;
+      height: 10px;
+      background: #0b1120;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s linear;
+    }
+    .tips { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .tip-item {
+      background: var(--bg);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      opacity: 0.55;
+      transition: all 0.25s ease;
+    }
+    .tip-item.active {
+      opacity: 1;
+      border-color: var(--accent);
+      background: rgba(29, 185, 84, 0.12);
+    }
+    .tip-tag { font-size: 0.75rem; color: var(--muted); display: block; }
+    .tip-item.active .tip-tag { color: var(--accent); font-weight: 700; }
+    .tip-val { font-weight: 600; font-size: 1rem; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .card-btn {
+      text-align: left;
+      background: var(--card-alt);
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .uri-box {
+      background: #0b1120;
+      padding: 10px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      word-break: break-all;
+      margin: 6px 0 8px;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+    }
+    .status-msg {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+    .success-msg {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      background: rgba(29, 185, 84, 0.15);
+      border: 1px solid rgba(29, 185, 84, 0.4);
+      color: #86efac;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 10px;
+      cursor: pointer;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 10px;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Obere Leiste: Gerätewahl & Navigation -->
+    <div id="topbar" class="topbar hidden">
+      <select id="device-select" title="Spotify-Abspielgerät"></select>
+      <button id="btn-refresh-devices" class="btn-secondary btn-small" title="Geräte neu laden">↻</button>
+      <button id="btn-home" class="btn-secondary btn-small">Karten</button>
+      <button id="btn-logout" class="btn-secondary btn-small">Logout</button>
+    </div>
+
+    <div id="error-box" class="status-msg hidden"></div>
+    <div id="success-box" class="success-msg hidden"></div>
+
+    <!-- 1. Lokale Einrichtung & Spotify-Login -->
+    <div id="view-login" class="panel hidden">
+      <h1>Musik-Quiz verbinden</h1>
+      <p>Deine Zugangsdaten und Karten bleiben lokal im Browser dieses Geräts gespeichert und liegen nicht im Internet.</p>
+
+      <div style="margin-top: 14px;">
+        <label for="client-id-input">Deine Spotify Client ID (lokal gespeichert):</label>
+        <input id="client-id-input" type="text" placeholder="z. B. 4f8a9c12..." autocomplete="off" spellcheck="false">
+      </div>
+
+      <div style="margin-top: 14px; margin-bottom: 16px;">
+        <label>Deine exakte Redirect URI für das Spotify-Dashboard:</label>
+        <div id="redirect-uri-display" class="uri-box"></div>
+        <button id="btn-copy-uri" class="btn-secondary btn-small">Adresse kopieren</button>
+      </div>
+
+      <button id="btn-login" class="btn-primary">Speichern & mit Spotify anmelden</button>
+    </div>
+
+    <!-- 2. Kartenauswahl & lokaler Datei-Import -->
+    <div id="view-cards" class="panel hidden">
+      <div class="between">
+        <h1>Kategorienkarten</h1>
+        <button id="btn-toggle-import" class="btn-secondary btn-small">Karten laden / verwalten</button>
+      </div>
+
+      <!-- Ein-/ausklappbarer lokaler Import-Bereich -->
+      <div id="import-panel" class="subpanel hidden">
+        <label for="file-input"><strong>Lokale karten.json vom Gerät importieren:</strong></label>
+        <input id="file-input" type="file" accept=".json,application/json,text/plain">
+
+        <label class="checkbox-row">
+          <input id="merge-checkbox" type="checkbox" checked>
+          <span>Vorhandene Karten behalten und neue ergänzen/aktualisieren</span>
+        </label>
+
+        <details>
+          <summary>Alternativ: JSON-Text direkt einfügen</summary>
+          <div class="stack" style="margin-top: 8px;">
+            <textarea id="json-paste-input" placeholder='{"01": {"kategorie": "...", "songs": [...]}}'></textarea>
+            <button id="btn-import-text" class="btn-secondary btn-small">JSON-Text speichern</button>
+          </div>
+        </details>
+
+        <div class="row" style="margin-top: 14px; flex-wrap: wrap;">
+          <button id="btn-export-cards" class="btn-secondary btn-small">Backup speichern</button>
+          <button id="btn-clear-cards" class="btn-outline-danger btn-small">Karten löschen</button>
+          <button id="btn-wipe-all" class="btn-outline-danger btn-small">Alle Gerätedaten löschen</button>
+        </div>
+      </div>
+
+      <!-- Kartensuche & Liste -->
+      <div id="cards-ready-area" style="margin-top: 12px;">
+        <p>Scanne einen QR-Code oder gib die Kartennummer ein:</p>
+        <div class="row" style="margin-top: 10px;">
+          <input id="card-code-input" type="text" placeholder="Code z. B. 01">
+          <button id="btn-open-code" class="btn-primary" style="width: auto; padding: 11px 20px;">Start</button>
+        </div>
+        <div id="card-list" class="card-list"></div>
+      </div>
+
+      <p id="empty-cards-hint" class="hidden" style="margin-top: 12px;">
+        Auf diesem Gerät sind noch keine Karten hinterlegt. Wähle oben deine lokale <strong>karten.json</strong> aus, um sie dauerhaft im Browser zu speichern.
+      </p>
+    </div>
+
+    <!-- 3. Verdeckter Übergabe-Bildschirm -->
+    <div id="view-handover" class="panel hidden">
+      <div class="badges">
+        <span id="ho-progress" class="badge">Song 1 / 7</span>
+        <span id="ho-value" class="badge badge-value">Wertigkeit: 1</span>
+      </div>
+      <h2 id="ho-category">Kategorie</h2>
+      <p id="ho-instruction" style="margin-bottom: 18px;"></p>
+      <button id="btn-reveal" class="btn-primary">Ich bin Spielleiter – Lösung aufdecken</button>
+    </div>
+
+    <!-- 4. Aktiver Song (Spielleiter-Ansicht) -->
+    <div id="view-song" class="panel hidden">
+      <div class="badges">
+        <span id="song-progress" class="badge">Song 1 / 7</span>
+        <span id="song-value" class="badge badge-value">Zahlenkarte: 1</span>
+      </div>
+
+      <div class="solution-box">
+        <div class="solution-label">Nur für Spielleiter · Lösung</div>
+        <div id="song-solution" class="solution-text">---</div>
+        <div id="song-info" class="solution-info"></div>
+        <button id="btn-toggle-blur" class="btn-secondary btn-small" style="margin-top: 8px;">Lösung verdecken/zeigen</button>
+      </div>
+
+      <div class="timer-wrap">
+        <div class="timer-header">
+          <span id="timer-status">Bereit zum Abspielen</span>
+          <span id="timer-seconds">20s</span>
+        </div>
+        <div class="progress-bg">
+          <div id="timer-bar" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="tips">
+        <div id="tip1-box" class="tip-item">
+          <div>
+            <span id="tip1-tag" class="tip-tag">Tipp 1 (ab 5 Sek. vorlesen)</span>
+            <span id="tip1-text" class="tip-val">-</span>
+          </div>
+        </div>
+        <div id="tip2-box" class="tip-item">
+          <div>
+            <span id="tip2-tag" class="tip-tag">Tipp 2 (ab 12 Sek. vorlesen)</span>
+            <span id="tip2-text" class="tip-val">-</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <button id="btn-play" class="btn-primary">▶ 20s Ausschnitt abspielen</button>
+        <button id="btn-stop" class="btn-danger hidden">⏹ Stopp / Richtige Lösung genannt</button>
+        <button id="btn-next" class="btn-secondary">Weiter zum nächsten Song →</button>
+      </div>
+    </div>
+
+    <!-- 5. Runden-Ende -->
+    <div id="view-end" class="panel hidden">
+      <h1 id="end-title">Karte abgeschlossen!</h1>
+      <p style="margin: 10px 0 18px;">
+        Wer die meisten Zahlenkarten gesammelt hat, gewinnt diese Kategorienkarte.<br><br>
+        <strong>Bei Gleichstand:</strong> Es gewinnt die Person unter den Gleichplatzierten, welche die Zahlenkarte mit der höchsten einzelnen Wertigkeit (1–7) besitzt.
+      </p>
+      <button id="btn-back-cards" class="btn-primary">Zurück zur Kartenauswahl</button>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_DURATION = 20;
+    const TIP1_SECOND = 5;
+    const TIP2_SECOND = 12;
+
+    const STORAGE_CLIENT_ID = "sp_client_id";
+    const STORAGE_CARDS = "quiz_cards_json";
+
+    const REDIRECT_URI = (window.location.origin + window.location.pathname).replace(/index\.html$/, "");
+    const SCOPES = "user-modify-playback-state user-read-playback-state";
+
+    let cardsData = {};
+    let currentCardId = null;
+    let currentSongIndex = 0;
+    let timerInterval = null;
+    let isPlaying = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function getClientId() {
+      return (localStorage.getItem(STORAGE_CLIENT_ID) || "").trim();
+    }
+
+    function showError(msg) {
+      const box = el("error-box");
+      if (!msg) {
+        box.classList.add("hidden");
+        box.textContent = "";
+      } else {
+        box.textContent = msg;
+        box.classList.remove("hidden");
+      }
+    }
+
+    function showSuccess(msg) {
+      const box = el("success-box");
+      if (!msg) {
+        box.classList.add("hidden");
+        box.textContent = "";
+      } else {
+        box.textContent = msg;
+        box.classList.remove("hidden");
+        setTimeout(() => {
+          if (box.textContent === msg) box.classList.add("hidden");
+        }, 4000);
+      }
+    }
+
+    function showView(viewId) {
+      ["view-login", "view-cards", "view-handover", "view-song", "view-end"].forEach((id) => {
+        el(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    // --- PKCE Login (ohne Server, Client ID nur lokal) ---
+    function generateRandomString(length) {
+      const possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+      const values = crypto.getRandomValues(new Uint8Array(length));
+      return Array.from(values).map((x) => possible[x % possible.length]).join("");
+    }
+
+    async function sha256(plain) {
+      const data = new TextEncoder().encode(plain);
+      return await crypto.subtle.digest("SHA-256", data);
+    }
+
+    function base64UrlEncode(buffer) {
+      return btoa(String.fromCharCode(...new Uint8Array(buffer)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    }
+
+    async function startLogin() {
+      showError(null);
+      const inputId = el("client-id-input").value.trim();
+      if (!inputId || inputId.length < 16) {
+        showError("Bitte gib zuerst deine gültige Spotify Client ID in das Feld oben ein.");
+        return;
+      }
+      localStorage.setItem(STORAGE_CLIENT_ID, inputId);
+
+      const verifier = generateRandomString(64);
+      const challenge = base64UrlEncode(await sha256(verifier));
+      localStorage.setItem("sp_code_verifier", verifier);
+
+      const authUrl = new URL("https://accounts.spotify.com/authorize");
+      authUrl.search = new URLSearchParams({
+        response_type: "code",
+        client_id: inputId,
+        scope: SCOPES,
+        code_challenge_method: "S256",
+        code_challenge: challenge,
+        redirect_uri: REDIRECT_URI
+      }).toString();
+
+      window.location.href = authUrl.toString();
+    }
+
+    async function exchangeCode(code) {
+      const clientId = getClientId();
+      const verifier = localStorage.getItem("sp_code_verifier");
+      if (!clientId || !verifier) {
+        throw new Error("Client ID oder Verifier fehlt im lokalen Speicher. Bitte erneut anmelden.");
+      }
+      const res = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          grant_type: "authorization_code",
+          code: code,
+          redirect_uri: REDIRECT_URI,
+          code_verifier: verifier
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error_description || "Spotify-Login fehlgeschlagen.");
+      saveTokens(data);
+    }
+
+    async function refreshAccessToken() {
+      const clientId = getClientId();
+      const refreshToken = localStorage.getItem("sp_refresh_token");
+      if (!clientId || !refreshToken) return false;
+      const res = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId,
+          grant_type: "refresh_token",
+          refresh_token: refreshToken
+        })
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      saveTokens(data);
+      return true;
+    }
+
+    function saveTokens(data) {
+      localStorage.setItem("sp_access_token", data.access_token);
+      localStorage.setItem("sp_expires_at", String(Date.now() + data.expires_in * 1000));
+      if (data.refresh_token) {
+        localStorage.setItem("sp_refresh_token", data.refresh_token);
+      }
+    }
+
+    async function getValidToken() {
+      if (!getClientId()) return null;
+      let token = localStorage.getItem("sp_access_token");
+      const expiresAt = Number(localStorage.getItem("sp_expires_at") || 0);
+      if (!token) return null;
+      if (Date.now() > expiresAt - 60000) {
+        const ok = await refreshAccessToken();
+        if (!ok) return null;
+        token = localStorage.getItem("sp_access_token");
+      }
+      return token;
+    }
+
+    async function spotifyApi(endpoint, method = "GET", bodyObj = null) {
+      const token = await getValidToken();
+      if (!token) {
+        logoutSpotifyOnly();
+        throw new Error("Sitzung abgelaufen. Bitte neu mit Spotify verbinden.");
+      }
+      const opts = {
+        method,
+        headers: { Authorization: "Bearer " + token }
+      };
+      if (bodyObj) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(bodyObj);
+      }
+      return await fetch("https://api.spotify.com/v1" + endpoint, opts);
+    }
+
+    // Meldet nur Spotify ab – Client ID und geladene Karten bleiben erhalten
+    function logoutSpotifyOnly() {
+      stopTimerAndPause(false);
+      ["sp_access_token", "sp_refresh_token", "sp_expires_at", "sp_code_verifier"].forEach((k) =>
+        localStorage.removeItem(k)
+      );
+      el("client-id-input").value = getClientId();
+      el("topbar").classList.add("hidden");
+      showView("view-login");
+    }
+
+    // Löscht auf Wunsch sämtliche lokal gespeicherten Daten (inkl. Karten & Client ID)
+    function wipeAllDeviceData() {
+      if (!confirm("Sollen Client ID, Spotify-Login und alle gespeicherten Karten von diesem Gerät gelöscht werden?")) {
+        return;
+      }
+      stopTimerAndPause(false);
+      localStorage.clear();
+      sessionStorage.clear();
+      cardsData = {};
+      el("client-id-input").value = "";
+      el("topbar").classList.add("hidden");
+      renderCardList();
+      showSuccess("Alle lokalen Daten wurden aus diesem Browser entfernt.");
+      showView("view-login");
+    }
+
+    // --- Lokale Kartenverwaltung (ohne Server / ohne karten.json im Netz) ---
+    function loadCardsFromStorage() {
+      const raw = localStorage.getItem(STORAGE_CARDS);
+      if (!raw) {
+        cardsData = {};
+      } else {
+        try {
+          const parsed = JSON.parse(raw);
+          cardsData = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+          cardsData = {};
+        }
+      }
+      renderCardList();
+    }
+
+    function importCardsText(rawText) {
+      showError(null);
+      showSuccess(null);
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (err) {
+        showError("Ungültiges JSON-Format (prüfe Kommas und gerade Anführungszeichen): " + err.message);
+        return;
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        showError("Die Datei muss ein JSON-Objekt mit Karten-Codes wie \"01\" auf oberster Ebene sein.");
+        return;
+      }
+      const entries = Object.entries(parsed);
+      if (entries.length === 0) {
+        showError("Die ausgewählte JSON-Datei enthält keine Kategorien.");
+        return;
+      }
+      for (const [key, val] of entries) {
+        if (!val || typeof val !== "object" || !Array.isArray(val.songs) || val.songs.length === 0) {
+          showError("Karte \"" + key + "\" enthält keine gültige \"songs\"-Liste.");
+          return;
+        }
+      }
+
+      const shouldMerge = el("merge-checkbox").checked;
+      const nextCards = shouldMerge ? { ...cardsData, ...parsed } : parsed;
+
+      try {
+        localStorage.setItem(STORAGE_CARDS, JSON.stringify(nextCards));
+      } catch (err) {
+        showError("Speichern im Browser fehlgeschlagen (ggf. privater Browser-Modus aktiv): " + err.message);
+        return;
+      }
+
+      cardsData = nextCards;
+      el("json-paste-input").value = "";
+      el("file-input").value = "";
+      renderCardList();
+      el("import-panel").classList.add("hidden");
+      showSuccess(
+        entries.length + " Karte(n) importiert. Lokal gespeichert: " + Object.keys(cardsData).length + "."
+      );
+
+      const pending = sessionStorage.getItem("pending_card");
+      if (pending) {
+        const match = findCardKey(pending);
+        if (match) {
+          sessionStorage.removeItem("pending_card");
+          startCard(match);
+        }
+      }
+    }
+
+    function exportCardsBackup() {
+      if (Object.keys(cardsData).length === 0) {
+        showError("Es sind aktuell keine Karten zum Exportieren gespeichert.");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(cardsData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "karten-backup.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearStoredCards() {
+      if (!confirm("Alle lokal gespeicherten Karten wirklich aus dem Browser löschen?")) return;
+      localStorage.removeItem(STORAGE_CARDS);
+      cardsData = {};
+      renderCardList();
+      showSuccess("Gespeicherte Karten wurden gelöscht.");
+    }
+
+    function renderCardList() {
+      const list = el("card-list");
+      list.innerHTML = "";
+      const entries = Object.entries(cardsData);
+      const hasCards = entries.length > 0;
+
+      el("cards-ready-area").classList.toggle("hidden", !hasCards);
+      el("empty-cards-hint").classList.toggle("hidden", hasCards);
+      if (!hasCards) {
+        el("import-panel").classList.remove("hidden");
+      }
+
+      entries.forEach(([code, card]) => {
+        const btn = document.createElement("button");
+        btn.className = "card-btn";
+        const left = document.createElement("span");
+        left.textContent = "#" + code + " · " + (card.kategorie || "Unbenannt");
+        const right = document.createElement("span");
+        right.style.color = "var(--muted)";
+        right.style.fontSize = "0.85rem";
+        right.textContent = (card.songs?.length || 0) + " Songs";
+        btn.append(left, right);
+        btn.addEventListener("click", () => startCard(code));
+        list.appendChild(btn);
+      });
+    }
+
+    function findCardKey(rawCode) {
+      const clean = String(rawCode || "").trim().replace(/^#/, "");
+      if (!clean) return null;
+      return Object.keys(cardsData).find((k) => k.toLowerCase() === clean.toLowerCase()) || null;
+    }
+
+    // --- Spotify Geräte & Wiedergabe ---
+    async function loadDevices() {
+      try {
+        const res = await spotifyApi("/me/player/devices");
+        if (!res.ok) return [];
+        const data = await res.json();
+        const devices = data.devices || [];
+        const select = el("device-select");
+        const prev = select.value;
+        select.innerHTML = "";
+        if (devices.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "Kein aktives Spotify-Gerät";
+          select.appendChild(opt);
+        } else {
+          devices.forEach((d) => {
+            const opt = document.createElement("option");
+            opt.value = d.id;
+            opt.textContent = (d.is_active ? "● " : "") + d.name;
+            if (d.id === prev || (d.is_active && !prev)) opt.selected = true;
+            select.appendChild(opt);
+          });
+        }
+        return devices;
+      } catch {
+        return [];
+      }
+    }
+
+    function extractTrackUri(input) {
+      if (!input || input.includes("HIER_")) return null;
+      const s = input.trim();
+      if (s.startsWith("spotify:track:")) return s;
+      const match = s.match(/track\/([a-zA-Z0-9]{22})(?:[/?#]|$)/);
+      if (match) return "spotify:track:" + match[1];
+      if (/^[a-zA-Z0-9]{22}$/.test(s)) return "spotify:track:" + s;
+      return null;
+    }
+
+    async function playTrackAt(uri, startSec) {
+      const deviceId = el("device-select").value;
+      const payload = { uris: [uri], position_ms: Math.max(0, Math.round(startSec * 1000)) };
+
+      const query = deviceId ? "?device_id=" + encodeURIComponent(deviceId) : "";
+      let res = await spotifyApi("/me/player/play" + query, "PUT", payload);
+
+      if (res.status === 404) {
+        const devices = await loadDevices();
+        const fallback = devices.find((d) => d.is_active) || devices[0];
+        if (!fallback) {
+          throw new Error(
+            "Kein offenes Spotify-Gerät gefunden. Öffne kurz die Spotify-App, spiele 1 Sekunde lang irgendeinen Song an und wechsle zurück hierher."
+          );
+        }
+        res = await spotifyApi(
+          "/me/player/play?device_id=" + encodeURIComponent(fallback.id),
+          "PUT",
+          payload
+        );
+      }
+
+      if (!res.ok) {
+        if (res.status === 403) {
+          throw new Error("Spotify meldet fehlende Berechtigung (Spotify Premium erforderlich).");
+        }
+        throw new Error("Wiedergabe konnte nicht gestartet werden (Status " + res.status + ").");
+      }
+      isPlaying = true;
+    }
+
+    async function pausePlayback() {
+      if (!isPlaying) return;
+      isPlaying = false;
+      try {
+        await spotifyApi("/me/player/pause", "PUT");
+      } catch {}
+    }
+
+    // --- Spiellogik ---
+    function startCard(rawCode) {
+      showError(null);
+      const matchKey = findCardKey(rawCode);
+      if (!matchKey) {
+        showError("Keine Karte mit dem Code \"" + rawCode + "\" im lokalen Speicher gefunden.");
+        return;
+      }
+      currentCardId = matchKey;
+      currentSongIndex = 0;
+      openHandoverScreen();
+    }
+
+    function openHandoverScreen() {
+      stopTimerAndPause(true);
+      const card = cardsData[currentCardId];
+      const song = card.songs[currentSongIndex];
+      const total = card.songs.length;
+      const val = song.wertigkeit ?? (currentSongIndex + 1);
+
+      el("ho-progress").textContent = "Song " + (currentSongIndex + 1) + " / " + total;
+      el("ho-value").textContent = "Wertigkeit: " + val;
+      el("ho-category").textContent = card.kategorie;
+
+      if (currentSongIndex === 0) {
+        el("ho-instruction").textContent =
+          "Der erste Spielleiter nimmt das Smartphone. Alle anderen schauen nicht aufs Display.";
+      } else {
+        el("ho-instruction").textContent =
+          "Smartphone jetzt an den neuen Spielleiter weitergeben! (Wer eben richtig lag – sonst bestimmt der bisherige Spielleiter jemanden.)";
+      }
+      showView("view-handover");
+    }
+
+    function revealCurrentSong() {
+      showError(null);
+      const card = cardsData[currentCardId];
+      const song = card.songs[currentSongIndex];
+      const total = card.songs.length;
+      const val = song.wertigkeit ?? (currentSongIndex + 1);
+      const duration = song.dauer_sekunden || DEFAULT_DURATION;
+
+      el("song-progress").textContent = "Song " + (currentSongIndex + 1) + " / " + total;
+      el("song-value").textContent = "Zahlenkarte: " + val;
+      el("song-solution").textContent = song.loesung || "---";
+      el("song-solution").classList.remove("blurred");
+      el("song-info").textContent = song.info || "";
+
+      el("timer-status").textContent = "Bereit zum Abspielen";
+      el("timer-seconds").textContent = duration + "s";
+      el("timer-bar").style.width = "0%";
+
+      el("tip1-text").textContent = song.tipp_1 || "-";
+      el("tip2-text").textContent = song.tipp_2 || "-";
+      el("tip1-tag").textContent = "Tipp 1 (ab " + TIP1_SECOND + " Sek. vorlesen)";
+      el("tip2-tag").textContent = "Tipp 2 (ab " + TIP2_SECOND + " Sek. vorlesen)";
+      el("tip1-box").classList.remove("active");
+      el("tip2-box").classList.remove("active");
+
+      el("btn-play").textContent = "▶ " + duration + "s Ausschnitt abspielen";
+      el("btn-play").disabled = false;
+      el("btn-stop").classList.add("hidden");
+      el("btn-next").textContent =
+        currentSongIndex + 1 < total
+          ? "Nächster Song (Lösung verdecken) →"
+          : "Karte abschließen →";
+
+      showView("view-song");
+    }
+
+    async function handlePlay() {
+      showError(null);
+      clearInterval(timerInterval);
+
+      const card = cardsData[currentCardId];
+      const song = card.songs[currentSongIndex];
+      const duration = song.dauer_sekunden || DEFAULT_DURATION;
+      const uri = extractTrackUri(song.spotify_link);
+
+      if (!uri) {
+        showError("Für diesen Song ist noch kein gültiger Spotify-Link hinterlegt.");
+        return;
+      }
+
+      el("btn-play").disabled = true;
+      el("timer-status").textContent = "Starte Spotify...";
+
+      try {
+        await playTrackAt(uri, song.start_sekunde || 0);
+      } catch (err) {
+        el("btn-play").disabled = false;
+        el("timer-status").textContent = "Start fehlgeschlagen";
+        showError(err.message);
+        return;
+      }
+
+      el("btn-play").disabled = false;
+      el("btn-play").textContent = "↻ Ausschnitt neu starten";
+      el("btn-stop").classList.remove("hidden");
+      el("tip1-box").classList.remove("active");
+      el("tip2-box").classList.remove("active");
+
+      const startTime = Date.now();
+      const endTime = startTime + duration * 1000;
+
+      timerInterval = setInterval(() => {
+        const now = Date.now();
+        const elapsed = (now - startTime) / 1000;
+        const remaining = Math.max(0, (endTime - now) / 1000);
+        const pct = Math.min(100, (elapsed / duration) * 100);
+
+        el("timer-bar").style.width = pct + "%";
+        el("timer-seconds").textContent = Math.ceil(remaining) + "s";
+        el("timer-status").textContent = "Läuft...";
+
+        if (elapsed >= TIP1_SECOND) {
+          el("tip1-box").classList.add("active");
+          el("tip1-tag").textContent = "JETZT VORLESEN · Tipp 1";
+        }
+        if (elapsed >= TIP2_SECOND) {
+          el("tip2-box").classList.add("active");
+          el("tip2-tag").textContent = "JETZT VORLESEN · Tipp 2";
+        }
+
+        if (remaining <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          el("btn-stop").classList.add("hidden");
+          el("timer-status").textContent = "Zeit abgelaufen – pausiert";
+          pausePlayback();
+        }
+      }, 150);
+    }
+
+    function stopTimerAndPause(pauseSpotify = true) {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      el("btn-stop").classList.add("hidden");
+      if (pauseSpotify) pausePlayback();
+    }
+
+    function handleNextSong() {
+      stopTimerAndPause(true);
+      const card = cardsData[currentCardId];
+      if (currentSongIndex + 1 < card.songs.length) {
+        currentSongIndex++;
+        openHandoverScreen();
+      } else {
+        el("end-title").textContent = card.kategorie + " beendet!";
+        showView("view-end");
+      }
+    }
+
+    // --- Initialisierung ---
+    async function init() {
+      el("redirect-uri-display").textContent = REDIRECT_URI;
+      el("client-id-input").value = getClientId();
+
+      if (window.location.protocol === "file:") {
+        showError(
+          "Hinweis: Bitte öffne die Seite über deine https-Adresse. Lokale file://-Dateien werden von Spotify beim Login blockiert."
+        );
+      }
+
+      try {
+        if ("wakeLock" in navigator) await navigator.wakeLock.request("screen");
+      } catch {}
+
+      const params = new URLSearchParams(window.location.search);
+      const cardParam = params.get("card");
+      if (cardParam) sessionStorage.setItem("pending_card", cardParam);
+
+      const code = params.get("code");
+      if (code) {
+        try {
+          await exchangeCode(code);
+        } catch (err) {
+          showError(err.message);
+        }
+      }
+
+      if (cardParam || code) {
+        window.history.replaceState({}, document.title, REDIRECT_URI);
+      }
+
+      loadCardsFromStorage();
+
+      const token = await getValidToken();
+      if (!token) {
+        showView("view-login");
+        return;
+      }
+
+      el("topbar").classList.remove("hidden");
+      await loadDevices();
+
+      const pending = sessionStorage.getItem("pending_card");
+      if (pending) {
+        const match = findCardKey(pending);
+        if (match) {
+          sessionStorage.removeItem("pending_card");
+          startCard(match);
+          return;
+        }
+        if (Object.keys(cardsData).length === 0) {
+          showView("view-cards");
+          showError("Bitte lade zuerst einmalig deine lokale karten.json – Karte #" + pending + " startet danach direkt.");
+          return;
+        }
+        sessionStorage.removeItem("pending_card");
+        showError("Karte #" + pending + " ist in deinen lokal gespeicherten Karten noch nicht enthalten.");
+      }
+
+      showView("view-cards");
+    }
+
+    // Event-Listener
+    el("btn-login").addEventListener("click", startLogin);
+    el("btn-logout").addEventListener("click", logoutSpotifyOnly);
+    el("btn-refresh-devices").addEventListener("click", loadDevices);
+    el("btn-home").addEventListener("click", () => {
+      stopTimerAndPause(true);
+      showView("view-cards");
+    });
+    el("btn-copy-uri").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(REDIRECT_URI);
+      el("btn-copy-uri").textContent = "Kopiert!";
+      setTimeout(() => (el("btn-copy-uri").textContent = "Adresse kopieren"), 1500);
+    });
+    el("btn-toggle-import").addEventListener("click", () => {
+      el("import-panel").classList.toggle("hidden");
+    });
+    el("file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      importCardsText(text);
+    });
+    el("btn-import-text").addEventListener("click", () => {
+      importCardsText(el("json-paste-input").value);
+    });
+    el("btn-export-cards").addEventListener("click", exportCardsBackup);
+    el("btn-clear-cards").addEventListener("click", clearStoredCards);
+    el("btn-wipe-all").addEventListener("click", wipeAllDeviceData);
+
+    el("btn-open-code").addEventListener("click", () => startCard(el("card-code-input").value));
+    el("card-code-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") startCard(el("card-code-input").value);
+    });
+    el("btn-reveal").addEventListener("click", revealCurrentSong);
+    el("btn-toggle-blur").addEventListener("click", () => {
+      el("song-solution").classList.toggle("blurred");
+    });
+    el("btn-play").addEventListener("click", handlePlay);
+    el("btn-stop").addEventListener("click", () => {
+      stopTimerAndPause(true);
+      el("timer-status").textContent = "Gestoppt";
+    });
+    el("btn-next").addEventListener("click", handleNextSong);
+    el("btn-back-cards").addEventListener("click", () => showView("view-cards"));
+
+    init();
+  </script>
+</body>
+</html>
