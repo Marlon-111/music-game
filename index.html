@@ -746,7 +746,6 @@
           } catch {}
         }, 25000);
       } catch {
-        // Sicherheitsnetz: Falls der Stille-Track nicht startet, sofort echt pausieren
         if (actionId === playbackActionId) {
           await sendRealPause();
         }
@@ -851,7 +850,16 @@
     function renderCardList() {
       const list = el("card-list");
       list.innerHTML = "";
-      const entries = Object.entries(cardsData);
+      const entries = Object.entries(cardsData).sort(([a], [b]) => {
+        const cleanA = a.trim();
+        const cleanB = b.trim();
+        const numA = cleanA !== "" ? Number(cleanA) : NaN;
+        const numB = cleanB !== "" ? Number(cleanB) : NaN;
+        if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
+          return numB - numA;
+        }
+        return cleanB.localeCompare(cleanA, "de", { numeric: true, sensitivity: "base" });
+      });
       const hasCards = entries.length > 0;
 
       el("cards-ready-area").classList.toggle("hidden", !hasCards);
