@@ -109,6 +109,13 @@
       color: #fbbf24;
       border: 1px solid rgba(245, 158, 11, 0.4);
     }
+    .badge-active {
+      background: rgba(29, 185, 84, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(29, 185, 84, 0.4);
+      font-size: 0.76rem;
+      padding: 4px 9px;
+    }
     .solution-box {
       background: #0b1120;
       border: 1px solid #334155;
@@ -170,7 +177,7 @@
     .tip-val { font-weight: 600; font-size: 1rem; }
     .stack { display: flex; flex-direction: column; gap: 10px; }
     .row { display: flex; gap: 8px; align-items: center; }
-    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .card-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .card-btn {
       text-align: left;
@@ -231,6 +238,7 @@
     <div id="topbar" class="topbar hidden">
       <select id="device-select" title="Spotify-Abspielgerät"></select>
       <button id="btn-refresh-devices" class="btn-secondary btn-small" title="Geräte neu laden">↻</button>
+      <button id="btn-pause-all" class="btn-secondary btn-small hidden" title="Spotify komplett pausieren">⏸ Pause</button>
       <button id="btn-home" class="btn-secondary btn-small">Karten</button>
       <button id="btn-logout" class="btn-secondary btn-small">Logout</button>
     </div>
@@ -257,17 +265,42 @@
       <button id="btn-login" class="btn-primary">Speichern & mit Spotify anmelden</button>
     </div>
 
-    <!-- 2. Kartenauswahl & lokaler Datei-Import -->
+    <!-- 2. Kartenauswahl, Handy-Wachhalter & lokaler Datei-Import -->
     <div id="view-cards" class="panel hidden">
       <div class="between">
-        <h1>Kategorienkarten</h1>
-        <button id="btn-toggle-import" class="btn-secondary btn-small">Karten laden / verwalten</button>
+        <div class="row">
+          <h1 style="margin-bottom: 0;">Kategorien</h1>
+          <span id="keepalive-status-badge" class="badge badge-active hidden">Wachhalter aktiv</span>
+        </div>
+        <div class="row">
+          <button id="btn-toggle-keepalive" class="btn-secondary btn-small">Handy-Standby</button>
+          <button id="btn-toggle-import" class="btn-secondary btn-small">Karten verwalten</button>
+        </div>
+      </div>
+
+      <!-- Ein-/ausklappbarer Handy-Wachhalter (gegen Spotify-Einschlafen auf Smartphones) -->
+      <div id="keepalive-panel" class="subpanel hidden">
+        <label for="silent-track-input"><strong>Handy-Wachhalter (gegen Spotify-Standby):</strong></label>
+        <p style="font-size: 0.83rem; margin-bottom: 10px;">
+          Suche einmalig in Spotify nach einem lautlosen Track (z. B. <em>„1 Minute of Silence“</em> oder <em>„Silent Track“</em>), prüfe kurz, dass er wirklich stumm ist, und füge seinen Teilen-Link hier ein. Zwischen zwei Songs läuft dann unhörbare Stille statt Pause, damit dein Handy die Spotify-Verbindung nicht trennt.
+        </p>
+        <div class="row">
+          <input id="silent-track-input" type="text" placeholder="https://open.spotify.com/track/..." autocomplete="off" spellcheck="false">
+          <button id="btn-save-silent" class="btn-primary btn-small" style="padding: 10px 14px;">Speichern</button>
+        </div>
+        <label class="checkbox-row">
+          <input id="keepalive-checkbox" type="checkbox" checked>
+          <span>Zwischen Songs Stille statt Pause abspielen</span>
+        </label>
+        <div class="row" style="margin-top: 10px;">
+          <button id="btn-clear-silent" class="btn-outline-danger btn-small">Wachhalter-Song entfernen</button>
+        </div>
       </div>
 
       <!-- Ein-/ausklappbarer lokaler Import-Bereich -->
       <div id="import-panel" class="subpanel hidden">
-        <label for="file-input"><strong>Lokale karten.json vom Gerät importieren:</strong></label>
-        <input id="file-input" type="file" accept=".json,application/json,text/plain">
+        <label for="file-input"><strong>Lokale JSON-/TXT-Datei vom Gerät importieren:</strong></label>
+        <input id="file-input" type="file">
 
         <label class="checkbox-row">
           <input id="merge-checkbox" type="checkbox" checked>
@@ -293,14 +326,14 @@
       <div id="cards-ready-area" style="margin-top: 12px;">
         <p>Scanne einen QR-Code oder gib die Kartennummer ein:</p>
         <div class="row" style="margin-top: 10px;">
-          <input id="card-code-input" type="text" placeholder="Code z. B. 01">
+          <input id="card-code-input" type="text" placeholder="Code z. B. 02">
           <button id="btn-open-code" class="btn-primary" style="width: auto; padding: 11px 20px;">Start</button>
         </div>
         <div id="card-list" class="card-list"></div>
       </div>
 
       <p id="empty-cards-hint" class="hidden" style="margin-top: 12px;">
-        Auf diesem Gerät sind noch keine Karten hinterlegt. Wähle oben deine lokale <strong>karten.json</strong> aus, um sie dauerhaft im Browser zu speichern.
+        Auf diesem Gerät sind noch keine Karten hinterlegt. Lade oben deine lokale Datei oder füge den JSON-Text ein.
       </p>
     </div>
 
@@ -332,7 +365,7 @@
       <div class="timer-wrap">
         <div class="timer-header">
           <span id="timer-status">Bereit zum Abspielen</span>
-          <span id="timer-seconds">20s</span>
+          <span id="timer-seconds">30s</span>
         </div>
         <div class="progress-bg">
           <div id="timer-bar" class="progress-fill"></div>
@@ -342,20 +375,20 @@
       <div class="tips">
         <div id="tip1-box" class="tip-item">
           <div>
-            <span id="tip1-tag" class="tip-tag">Tipp 1 (ab 5 Sek. vorlesen)</span>
+            <span id="tip1-tag" class="tip-tag">Tipp 1 (ab 10 Sek. vorlesen)</span>
             <span id="tip1-text" class="tip-val">-</span>
           </div>
         </div>
         <div id="tip2-box" class="tip-item">
           <div>
-            <span id="tip2-tag" class="tip-tag">Tipp 2 (ab 12 Sek. vorlesen)</span>
+            <span id="tip2-tag" class="tip-tag">Tipp 2 (ab 23 Sek. vorlesen)</span>
             <span id="tip2-text" class="tip-val">-</span>
           </div>
         </div>
       </div>
 
       <div class="stack">
-        <button id="btn-play" class="btn-primary">▶ 20s Ausschnitt abspielen</button>
+        <button id="btn-play" class="btn-primary">▶ 30s Ausschnitt abspielen</button>
         <button id="btn-stop" class="btn-danger hidden">⏹ Stopp / Richtige Lösung genannt</button>
         <button id="btn-next" class="btn-secondary">Weiter zum nächsten Song →</button>
       </div>
@@ -373,12 +406,17 @@
   </div>
 
   <script>
-    const DEFAULT_DURATION = 20;
-    const TIP1_SECOND = 5;
-    const TIP2_SECOND = 12;
+    const DEFAULT_DURATION = 30;
+    const TIP1_SECOND = 10;
+    const TIP2_SECOND = 23;
+    const MAX_KEEPALIVE_MS = 20 * 60 * 1000;
 
     const STORAGE_CLIENT_ID = "sp_client_id";
     const STORAGE_CARDS = "quiz_cards_json";
+    const STORAGE_SILENT_URI = "sp_silent_track_uri";
+    const STORAGE_SILENT_RAW = "sp_silent_track_raw";
+    const STORAGE_KEEPALIVE_ON = "sp_keepalive_enabled";
+    const STORAGE_LAST_DEVICE = "sp_last_device_id";
 
     const REDIRECT_URI = (window.location.origin + window.location.pathname).replace(/index\.html$/, "");
     const SCOPES = "user-modify-playback-state user-read-playback-state";
@@ -387,12 +425,33 @@
     let currentCardId = null;
     let currentSongIndex = 0;
     let timerInterval = null;
+    let keepAliveInterval = null;
     let isPlaying = false;
+    let isKeepingAlive = false;
+    let lastInteractionAt = Date.now();
+    let playbackActionId = 0;
 
     const el = (id) => document.getElementById(id);
 
+    function touchActivity() {
+      lastInteractionAt = Date.now();
+    }
+
     function getClientId() {
       return (localStorage.getItem(STORAGE_CLIENT_ID) || "").trim();
+    }
+
+    function getSilentUri() {
+      return (localStorage.getItem(STORAGE_SILENT_URI) || "").trim();
+    }
+
+    function isKeepAliveEnabled() {
+      return localStorage.getItem(STORAGE_KEEPALIVE_ON) !== "false" && Boolean(getSilentUri());
+    }
+
+    function updatePlaybackBadges() {
+      el("btn-pause-all").classList.toggle("hidden", !isKeepingAlive && !isPlaying);
+      el("keepalive-status-badge").classList.toggle("hidden", !isKeepAliveEnabled());
     }
 
     function showError(msg) {
@@ -426,7 +485,7 @@
       });
     }
 
-    // --- PKCE Login (ohne Server, Client ID nur lokal) ---
+    // --- PKCE Login ---
     function generateRandomString(length) {
       const possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
       const values = crypto.getRandomValues(new Uint8Array(length));
@@ -550,9 +609,12 @@
       return await fetch("https://api.spotify.com/v1" + endpoint, opts);
     }
 
-    // Meldet nur Spotify ab – Client ID und geladene Karten bleiben erhalten
     function logoutSpotifyOnly() {
-      stopTimerAndPause(false);
+      sendRealPause();
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
       ["sp_access_token", "sp_refresh_token", "sp_expires_at", "sp_code_verifier"].forEach((k) =>
         localStorage.removeItem(k)
       );
@@ -561,23 +623,137 @@
       showView("view-login");
     }
 
-    // Löscht auf Wunsch sämtliche lokal gespeicherten Daten (inkl. Karten & Client ID)
-    function wipeAllDeviceData() {
-      if (!confirm("Sollen Client ID, Spotify-Login und alle gespeicherten Karten von diesem Gerät gelöscht werden?")) {
+    async function wipeAllDeviceData() {
+      if (!confirm("Sollen Client ID, Spotify-Login, Wachhalter und alle gespeicherten Karten von diesem Gerät gelöscht werden?")) {
         return;
       }
-      stopTimerAndPause(false);
+      await sendRealPause();
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
       localStorage.clear();
       sessionStorage.clear();
       cardsData = {};
       el("client-id-input").value = "";
+      el("silent-track-input").value = "";
       el("topbar").classList.add("hidden");
+      updatePlaybackBadges();
       renderCardList();
       showSuccess("Alle lokalen Daten wurden aus diesem Browser entfernt.");
       showView("view-login");
     }
 
-    // --- Lokale Kartenverwaltung (ohne Server / ohne karten.json im Netz) ---
+    // --- Handy-Wachhalter (Stiller Track statt Pause) ---
+    function loadKeepAliveSettings() {
+      el("silent-track-input").value = localStorage.getItem(STORAGE_SILENT_RAW) || "";
+      el("keepalive-checkbox").checked = localStorage.getItem(STORAGE_KEEPALIVE_ON) !== "false";
+      updatePlaybackBadges();
+      if (!getSilentUri()) {
+        el("keepalive-panel").classList.remove("hidden");
+      }
+    }
+
+    function saveSilentTrack() {
+      showError(null);
+      const raw = el("silent-track-input").value.trim();
+      const uri = extractTrackUri(raw);
+      if (!uri) {
+        showError("Bitte füge einen gültigen Spotify-Song-Link ein (in Spotify: Teilen → Link kopieren).");
+        return;
+      }
+      localStorage.setItem(STORAGE_SILENT_URI, uri);
+      localStorage.setItem(STORAGE_SILENT_RAW, raw);
+      localStorage.setItem(STORAGE_KEEPALIVE_ON, "true");
+      el("keepalive-checkbox").checked = true;
+      el("keepalive-panel").classList.add("hidden");
+      updatePlaybackBadges();
+      showSuccess("Wachhalter gespeichert! Zwischen zwei Songs hält unhörbare Stille die Spotify-App aktiv.");
+    }
+
+    async function clearSilentTrack() {
+      localStorage.removeItem(STORAGE_SILENT_URI);
+      localStorage.removeItem(STORAGE_SILENT_RAW);
+      el("silent-track-input").value = "";
+      if (isKeepingAlive) await forceRealPause();
+      updatePlaybackBadges();
+      showSuccess("Wachhalter-Song entfernt.");
+    }
+
+    function clearKeepAliveLoop() {
+      if (keepAliveInterval) {
+        clearInterval(keepAliveInterval);
+        keepAliveInterval = null;
+      }
+      isKeepingAlive = false;
+      updatePlaybackBadges();
+    }
+
+    async function sendRealPause() {
+      isPlaying = false;
+      clearKeepAliveLoop();
+      updatePlaybackBadges();
+      try {
+        await spotifyApi("/me/player/pause", "PUT");
+      } catch {}
+    }
+
+    async function forceRealPause() {
+      ++playbackActionId;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      el("btn-stop").classList.add("hidden");
+      await sendRealPause();
+      if (!el("view-song").classList.contains("hidden")) {
+        el("timer-status").textContent = "Spotify komplett pausiert";
+      }
+      showSuccess("Spotify-Wiedergabe komplett pausiert.");
+    }
+
+    async function endSnippetPlayback() {
+      if (!isPlaying) return;
+      const actionId = ++playbackActionId;
+      isPlaying = false;
+
+      if (!isKeepAliveEnabled()) {
+        await sendRealPause();
+        return;
+      }
+
+      const silentUri = getSilentUri();
+      clearKeepAliveLoop();
+      try {
+        await playTrackAt(silentUri, 0, true);
+        if (actionId !== playbackActionId) return;
+        isPlaying = false;
+        isKeepingAlive = true;
+        updatePlaybackBadges();
+
+        keepAliveInterval = setInterval(async () => {
+          if (!isKeepingAlive || isPlaying || actionId !== playbackActionId) return;
+          if (Date.now() - lastInteractionAt > MAX_KEEPALIVE_MS) {
+            await forceRealPause();
+            return;
+          }
+          try {
+            const seekRes = await spotifyApi("/me/player/seek?position_ms=0", "PUT");
+            if (!seekRes.ok && isKeepingAlive && !isPlaying) {
+              await playTrackAt(silentUri, 0, true);
+              isPlaying = false;
+            }
+          } catch {}
+        }, 25000);
+      } catch {
+        // Sicherheitsnetz: Falls der Stille-Track nicht startet, sofort echt pausieren
+        if (actionId === playbackActionId) {
+          await sendRealPause();
+        }
+      }
+    }
+
+    // --- Lokale Kartenverwaltung ---
     function loadCardsFromStorage() {
       const raw = localStorage.getItem(STORAGE_CARDS);
       if (!raw) {
@@ -604,12 +780,12 @@
         return;
       }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        showError("Die Datei muss ein JSON-Objekt mit Karten-Codes wie \"01\" auf oberster Ebene sein.");
+        showError("Die Datei muss ein JSON-Objekt mit Karten-Codes wie \"02\" auf oberster Ebene sein.");
         return;
       }
       const entries = Object.entries(parsed);
       if (entries.length === 0) {
-        showError("Die ausgewählte JSON-Datei enthält keine Kategorien.");
+        showError("Die ausgewählte Datei enthält keine Kategorien.");
         return;
       }
       for (const [key, val] of entries) {
@@ -713,7 +889,7 @@
         const data = await res.json();
         const devices = data.devices || [];
         const select = el("device-select");
-        const prev = select.value;
+        const prev = select.value || localStorage.getItem(STORAGE_LAST_DEVICE) || "";
         select.innerHTML = "";
         if (devices.length === 0) {
           const opt = document.createElement("option");
@@ -721,13 +897,20 @@
           opt.textContent = "Kein aktives Spotify-Gerät";
           select.appendChild(opt);
         } else {
+          let chosenId = "";
           devices.forEach((d) => {
             const opt = document.createElement("option");
             opt.value = d.id;
             opt.textContent = (d.is_active ? "● " : "") + d.name;
-            if (d.id === prev || (d.is_active && !prev)) opt.selected = true;
+            if (d.id === prev || (d.is_active && !chosenId)) {
+              opt.selected = true;
+              chosenId = d.id;
+            }
             select.appendChild(opt);
           });
+          if (select.value) {
+            localStorage.setItem(STORAGE_LAST_DEVICE, select.value);
+          }
         }
         return devices;
       } catch {
@@ -745,8 +928,8 @@
       return null;
     }
 
-    async function playTrackAt(uri, startSec) {
-      const deviceId = el("device-select").value;
+    async function playTrackAt(uri, startSec, isSilent = false) {
+      const deviceId = el("device-select").value || localStorage.getItem(STORAGE_LAST_DEVICE) || "";
       const payload = { uris: [uri], position_ms: Math.max(0, Math.round(startSec * 1000)) };
 
       const query = deviceId ? "?device_id=" + encodeURIComponent(deviceId) : "";
@@ -757,9 +940,10 @@
         const fallback = devices.find((d) => d.is_active) || devices[0];
         if (!fallback) {
           throw new Error(
-            "Kein offenes Spotify-Gerät gefunden. Öffne kurz die Spotify-App, spiele 1 Sekunde lang irgendeinen Song an und wechsle zurück hierher."
+            "Kein offenes Spotify-Gerät gefunden. Starte zu Beginn des Abends einmalig für 1 Sekunde einen Song in der Spotify-App."
           );
         }
+        localStorage.setItem(STORAGE_LAST_DEVICE, fallback.id);
         res = await spotifyApi(
           "/me/player/play?device_id=" + encodeURIComponent(fallback.id),
           "PUT",
@@ -773,19 +957,16 @@
         }
         throw new Error("Wiedergabe konnte nicht gestartet werden (Status " + res.status + ").");
       }
-      isPlaying = true;
-    }
 
-    async function pausePlayback() {
-      if (!isPlaying) return;
-      isPlaying = false;
-      try {
-        await spotifyApi("/me/player/pause", "PUT");
-      } catch {}
+      if (!isSilent) {
+        isPlaying = true;
+        updatePlaybackBadges();
+      }
     }
 
     // --- Spiellogik ---
     function startCard(rawCode) {
+      touchActivity();
       showError(null);
       const matchKey = findCardKey(rawCode);
       if (!matchKey) {
@@ -798,7 +979,8 @@
     }
 
     function openHandoverScreen() {
-      stopTimerAndPause(true);
+      touchActivity();
+      stopTimerAndEndSnippet(true);
       const card = cardsData[currentCardId];
       const song = card.songs[currentSongIndex];
       const total = card.songs.length;
@@ -819,6 +1001,7 @@
     }
 
     function revealCurrentSong() {
+      touchActivity();
       showError(null);
       const card = cardsData[currentCardId];
       const song = card.songs[currentSongIndex];
@@ -855,8 +1038,11 @@
     }
 
     async function handlePlay() {
+      touchActivity();
       showError(null);
       clearInterval(timerInterval);
+      clearKeepAliveLoop();
+      ++playbackActionId;
 
       const card = cardsData[currentCardId];
       const song = card.songs[currentSongIndex];
@@ -872,7 +1058,7 @@
       el("timer-status").textContent = "Starte Spotify...";
 
       try {
-        await playTrackAt(uri, song.start_sekunde || 0);
+        await playTrackAt(uri, song.start_sekunde || 0, false);
       } catch (err) {
         el("btn-play").disabled = false;
         el("timer-status").textContent = "Start fehlgeschlagen";
@@ -912,23 +1098,26 @@
           clearInterval(timerInterval);
           timerInterval = null;
           el("btn-stop").classList.add("hidden");
-          el("timer-status").textContent = "Zeit abgelaufen – pausiert";
-          pausePlayback();
+          el("timer-status").textContent = isKeepAliveEnabled()
+            ? "Zeit um – Handy bleibt wach"
+            : "Zeit abgelaufen – pausiert";
+          endSnippetPlayback();
         }
       }, 150);
     }
 
-    function stopTimerAndPause(pauseSpotify = true) {
+    function stopTimerAndEndSnippet(stopAudio = true) {
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
       }
       el("btn-stop").classList.add("hidden");
-      if (pauseSpotify) pausePlayback();
+      if (stopAudio) endSnippetPlayback();
     }
 
     function handleNextSong() {
-      stopTimerAndPause(true);
+      touchActivity();
+      stopTimerAndEndSnippet(true);
       const card = cardsData[currentCardId];
       if (currentSongIndex + 1 < card.songs.length) {
         currentSongIndex++;
@@ -972,6 +1161,7 @@
       }
 
       loadCardsFromStorage();
+      loadKeepAliveSettings();
 
       const token = await getValidToken();
       if (!token) {
@@ -992,7 +1182,7 @@
         }
         if (Object.keys(cardsData).length === 0) {
           showView("view-cards");
-          showError("Bitte lade zuerst einmalig deine lokale karten.json – Karte #" + pending + " startet danach direkt.");
+          showError("Bitte lade zuerst deine Karten – Karte #" + pending + " startet danach direkt.");
           return;
         }
         sessionStorage.removeItem("pending_card");
@@ -1006,8 +1196,13 @@
     el("btn-login").addEventListener("click", startLogin);
     el("btn-logout").addEventListener("click", logoutSpotifyOnly);
     el("btn-refresh-devices").addEventListener("click", loadDevices);
+    el("btn-pause-all").addEventListener("click", forceRealPause);
+    el("device-select").addEventListener("change", (e) => {
+      if (e.target.value) localStorage.setItem(STORAGE_LAST_DEVICE, e.target.value);
+    });
     el("btn-home").addEventListener("click", () => {
-      stopTimerAndPause(true);
+      touchActivity();
+      stopTimerAndEndSnippet(true);
       showView("view-cards");
     });
     el("btn-copy-uri").addEventListener("click", async () => {
@@ -1015,6 +1210,18 @@
       el("btn-copy-uri").textContent = "Kopiert!";
       setTimeout(() => (el("btn-copy-uri").textContent = "Adresse kopieren"), 1500);
     });
+
+    el("btn-toggle-keepalive").addEventListener("click", () => {
+      el("keepalive-panel").classList.toggle("hidden");
+    });
+    el("btn-save-silent").addEventListener("click", saveSilentTrack);
+    el("btn-clear-silent").addEventListener("click", clearSilentTrack);
+    el("keepalive-checkbox").addEventListener("change", async (e) => {
+      localStorage.setItem(STORAGE_KEEPALIVE_ON, String(e.target.checked));
+      if (!e.target.checked && isKeepingAlive) await forceRealPause();
+      updatePlaybackBadges();
+    });
+
     el("btn-toggle-import").addEventListener("click", () => {
       el("import-panel").classList.toggle("hidden");
     });
@@ -1041,11 +1248,17 @@
     });
     el("btn-play").addEventListener("click", handlePlay);
     el("btn-stop").addEventListener("click", () => {
-      stopTimerAndPause(true);
-      el("timer-status").textContent = "Gestoppt";
+      touchActivity();
+      stopTimerAndEndSnippet(true);
+      el("timer-status").textContent = isKeepAliveEnabled()
+        ? "Gestoppt – Handy bleibt wach"
+        : "Gestoppt";
     });
     el("btn-next").addEventListener("click", handleNextSong);
-    el("btn-back-cards").addEventListener("click", () => showView("view-cards"));
+    el("btn-back-cards").addEventListener("click", () => {
+      touchActivity();
+      showView("view-cards");
+    });
 
     init();
   </script>
